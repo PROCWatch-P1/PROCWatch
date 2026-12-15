@@ -64,8 +64,5 @@ C11 (gcc/clang, Make) · GitHub Actions · later: Python FastAPI, PostgreSQL, Re
 | Haris Farooq | Makefile, CI, signals | |
 | Huzaifa Ahmed (F20242661195) | process tree, tests, demo | |
 
-## AI usage
-_List the tools you used and what you used them for, as the handbook requires._
-
 ## Licence
 MIT
