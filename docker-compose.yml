@@ -1,0 +1,50 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: procwatch
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+      POSTGRES_DB: procwatch
+    volumes:
+      - dbdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U procwatch"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://procwatch:${POSTGRES_PASSWORD}@db/procwatch
+      JWT_SECRET: ${JWT_SECRET:?set it in .env}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?set it in .env}
+      VIEWER_PASSWORD: ${VIEWER_PASSWORD:?set it in .env}
+    # See the host's processes, and keep only the two powers the core needs:
+    # signalling (KILL) and changing priority (SYS_NICE).
+    pid: host
+    cap_drop: [ALL]
+    cap_add: [KILL, SYS_NICE]
+    security_opt:
+      - no-new-privileges:true
+      # Docker's default AppArmor profile blocks signals to host processes.
+      - apparmor=unconfined
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "${WEB_PORT:-80}:80"
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  dbdata:
