@@ -1,0 +1,28 @@
+name: core-ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        cc: [gcc, clang]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y valgrind
+      - name: Build (strict warnings, -Werror)
+        run: make CC=${{ matrix.cc }}
+      - name: Tests (live /proc and signals)
+        run: make test CC=${{ matrix.cc }}
+      - name: Valgrind
+        if: matrix.cc == 'gcc'
+        run: make valgrind
+      - name: AddressSanitizer + UBSan
+        if: matrix.cc == 'clang'
+        run: make asan CC=clang

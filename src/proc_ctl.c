@@ -3,8 +3,10 @@
  */
 #include "proc_ctl.h"
 
+#include <dirent.h>
 #include <errno.h>
 #include <signal.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -51,7 +53,8 @@ const char *ctl_signal_name(int sig)
 
 int ctl_pid_allowed(pid_t pid)
 {
-    return pid > 1 && pid != getpid();
+    /* getppid() is the backend that started this core */
+    return pid > 1 && pid != getpid() && pid != getppid();
 }
 
 int ctl_send_signal(pid_t pid, int sig)
@@ -80,5 +83,32 @@ int ctl_set_nice(pid_t pid, int nice_value)
         errno = EINVAL;
         return -1;
     }
-    return setpriority(PRIO_PROCESS, (id_t)pid, nice_value);
+
+    /* On Linux setpriority() changes ONE thread, so apply it to every thread
+     * listed in /proc/[pid]/task to renice the whole process. */
+    char path[64];
+    snprintf(path, sizeof(path), "/proc/%d/task", (int)pid);
+    DIR *dir = opendir(path);
+    if (!dir) {
+        if (errno == ENOENT)
+            errno = ESRCH;
+        return -1;
+    }
+    int err = 0;
+    while (!err) {
+        errno = 0;
+        struct dirent *de = readdir(dir);
+        if (!de) {
+            err = errno;
+            break;
+        }
+        long tid = strtol(de->d_name, NULL, 10);
+        if (tid > 0 && setpriority(PRIO_PROCESS, (id_t)tid, nice_value) != 0 &&
+            (errno != ESRCH || tid == (long)pid)) /* a helper thread may exit */
+            err = errno;
+    }
+    if (closedir(dir) != 0 && !err)
+        err = errno;
+    errno = err;
+    return err ? -1 : 0;
 }
