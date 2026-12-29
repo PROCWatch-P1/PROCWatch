@@ -1,5 +1,6 @@
 import os
 import subprocess
+import time
 
 import pytest
 from fastapi.testclient import TestClient
@@ -123,6 +124,19 @@ def test_search_and_sort(client, child):
     assert child.pid in [p["pid"] for p in rows]
     assert [p["rss_kb"] for p in rows] == sorted((p["rss_kb"] for p in rows), reverse=True)
     assert client.get("/api/processes?sort=colour", headers=headers).status_code == 422
+
+
+def test_demo_load_is_admin_only_and_off_by_default(client, monkeypatch):
+    assert client.post("/api/demo/load", headers=auth(client, "viewer")).status_code == 403
+    admin = auth(client, "admin")
+    assert client.post("/api/demo/load", headers=admin, json={}).status_code == 404
+    monkeypatch.setattr(config, "DEMO_LOAD", True)
+    monkeypatch.setattr(config, "DEMO_SECONDS", 2)
+    pids = client.post("/api/demo/load", headers=admin, json={}).json()["pids"]
+    assert len(pids) == 2
+    assert client.post("/api/demo/load", headers=admin, json={}).status_code == 409
+    time.sleep(3)
+    assert client.get(f"/api/processes/{pids[0]}", headers=admin).status_code == 404
 
 
 def test_tree(client, child):

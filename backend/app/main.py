@@ -8,10 +8,11 @@ import psycopg
 from fastapi import Depends, FastAPI, Path, Query, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.exceptions import HTTPException
 
-from . import config, core_client, db, history, security
+from . import config, core_client, db, demo, history, security
 from .errors import ApiError
 from .security import admin_user, current_user
 
@@ -116,7 +117,15 @@ def login(body: Login):
         "token": security.make_token(user["id"]),
         "username": user["username"],
         "role": user["role"],
+        "demo": config.DEMO_LOAD and user["role"] == "admin",
     }
+
+
+@app.post("/api/demo/load")
+def demo_load(_: dict = Depends(admin_user)):
+    if not config.DEMO_LOAD:
+        raise ApiError(404, "NOT_FOUND", "The demo load is turned off on this server")
+    return {"pids": demo.start(), "seconds": config.DEMO_SECONDS}
 
 
 @app.get("/api/processes")
@@ -126,7 +135,8 @@ def processes(
     order: Literal["asc", "desc"] = "asc",
     _: dict = Depends(current_user),
 ):
-    return {"processes": core_client.list_processes(sort, order, search)}
+    rows = core_client.list_processes(sort, order, search, config.LIST_SAMPLE_MS)
+    return {"processes": rows}
 
 
 @app.get("/api/processes/tree")
@@ -200,3 +210,8 @@ def audit(_: dict = Depends(admin_user)):
             "ORDER BY a.id DESC LIMIT 100"
         ).fetchall()
     return {"entries": rows}
+
+
+# Mounted last so that every /api route above wins.
+if config.STATIC_DIR:
+    app.mount("/", StaticFiles(directory=config.STATIC_DIR, html=True), name="web")

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { api, session } from "./api.js";
 import { mb, STATES } from "./format.js";
 import { usePoll } from "./usePoll.js";
 
@@ -19,6 +20,18 @@ export default function Processes() {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState({ key: "cpu_percent", desc: true });
   const { data, error, loading, reload } = usePoll("/processes", auto ? 3000 : 0);
+
+  const [notice, setNotice] = useState("");
+
+  async function startDemo() {
+    try {
+      const { seconds } = await api("/demo/load", {});
+      setNotice(`Two cpu_hog processes started. They stop after ${seconds} seconds.`);
+      setQuery("cpu_hog");
+    } catch (e) {
+      setNotice(e.message);
+    }
+  }
 
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -51,8 +64,10 @@ export default function Processes() {
           <input type="checkbox" checked={auto} onChange={(e) => setAuto(e.target.checked)} />
           Auto-refresh
         </label>
+        {session()?.demo && <button onClick={startDemo}>Start demo load</button>}
         {data && <span className="muted">{rows.length} processes</span>}
       </div>
+      {notice && <p className="muted">{notice}</p>}
       {error && <p className="error">{error.message}</p>}
       {!data && loading && <p className="muted">Loading processes…</p>}
       {data && (
