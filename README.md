@@ -1,7 +1,9 @@
 # ProcWatch
 A browser-based Linux process monitor and manager for lab and small-server administrators.
 
-Live: _add the public URL_ · Demo video: _add the link_
+Live: https://super-space-halibut-xrr5674jw6vqfppxj-8080.app.github.dev/ (GitHub Codespaces; online only while the codespace is running)
+
+Demo video: https://drive.google.com/drive/folders/1itQK25UsmyueVZTGJzJC00DSCesJghVd
 
 ![Process table](docs/screenshots/main.png)
 
@@ -33,12 +35,14 @@ React (browser) -> nginx -> FastAPI -> procwatch-core (C) -> Linux /proc
 API description: [docs/openapi.json](docs/openapi.json), or `/api/docs` on a running server.
 
 ## Results
-| Two CPU hogs on one core | hog A | hog B |
-|---|---|---|
-| both nice 0 | _measure on the server_ | _measure on the server_ |
-| B reniced to 10 | _measure on the server_ | _measure on the server_ |
+Two CPU-bound processes pinned to one core, measured on the deployed app (GitHub Codespaces):
 
-Steps: [docs/deploy.md](docs/deploy.md).
+| | process A | process B |
+|---|---|---|
+| both nice 0 | 52.1 % | 47.3 % |
+| B reniced to 10 | 88.8 % | 9.9 % |
+
+Lowering B's priority cut its CPU share from 47.3 % to 9.9 %. Steps: [docs/deploy.md](docs/deploy.md).
 
 ## Run it locally (Linux)
 ```sh
@@ -54,9 +58,9 @@ C11, Make · Python FastAPI · PostgreSQL · React, Vite · nginx, Docker Compos
 ## Team
 | Name | Sprint 1 work | GitHub |
 |------|---------------|--------|
-| Aaleen Shakir | `/proc` scanner, renice | |
+| Aaleen Shakir | `/proc` scanner, renice | [@Aaleen-Shakir](https://github.com/Aaleen-Shakir) |
 | Huzaifa Ahmed (F2024266231) | JSON protocol, CPU %, sort/filter | |
-| Haris Farooq | Makefile, CI, signals | |
+| Haris Farooq | Makefile, CI, signals | [@harisfarooq-hf](https://github.com/harisfarooq-hf) |
 | Huzaifa Ahmed (F20242661195) | process tree, tests, demo | |
 
 ## AI usage
