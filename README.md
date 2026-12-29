@@ -1,60 +1,55 @@
 # ProcWatch
 A browser-based Linux process monitor and manager for lab and small-server administrators.
 
-Live: _Sprint 4_ · Demo video: _Sprint 4_
+Live: _add the public URL_ · Demo video: _add the link_
 
-> **Status: Sprint 1 (v0.1).** The C OS core (`procwatch-core`) is done. The backend,
-> database and frontend are added in Sprints 2 and 3.
+![Process table](docs/screenshots/main.png)
 
-## Features (Sprint 1, OS core)
-- Scans `/proc` for every process: PID, PPID, name, state, CPU time, CPU %, RSS memory, threads, nice
-- Process tree: each PID is linked to its PPID, and processes whose parent is missing become roots
-- Sorts by pid, cpu, mem, state, name or threads, and filters by PID or name
-- Sends SIGTERM, SIGKILL, SIGSTOP and SIGCONT, and reports the real state afterwards
-- Changes priority with `setpriority()` and reads the result back with `getpriority()`
-- Returns a JSON error for every failure, with a stable error code and exit status
+## Features
+- Live process table with search and sort: PID, PPID, state, CPU %, CPU time, memory, threads, nice
+- Process tree (processes with a missing parent appear as roots)
+- Per-process detail page with CPU and memory history graphs stored in PostgreSQL
+- Admins can terminate, force-kill, pause, resume and renice; viewers can only look
+- Activity log of every admin action
+
+![Process detail](docs/screenshots/detail.png)
 
 ## How the OS core works
 ```
-backend ──fork/exec──▶ procwatch-core ──opendir/readdir──▶ /proc/[pid]/{stat,status}
-   │   JSON on stdin          │            kill() / setpriority() / getpriority()
-   ◀────── JSON on stdout ────┘   exit 0 = ok · 1 = request error · 2 = internal error
+backend --fork/exec--> procwatch-core --opendir/readdir--> /proc/[pid]/{stat,status}
+   |   JSON on stdin         |          kill() / setpriority() / getpriority()
+   <------ JSON on stdout ---+   exit 0 = ok, 1 = request error, 2 = internal error
 ```
-
-| Concern | Implementation |
-|---------|----------------|
-| System calls | `opendir/readdir/closedir`, `open/read/close`, `fopen/fgets`, `kill`, `setpriority`, `getpriority`, `sysconf(_SC_CLK_TCK)`, `clock_gettime`, `nanosleep` |
-| Parsing | `stat` is split at the **last** `)` so names like `my (weird) prog` parse correctly. Every numeric field is range-checked |
-| CPU % | Two scans `sample_ms` apart: Δ(utime+stime) / CLK_TCK / Δt × 100. A PID only counts when its `starttime` matches in both scans |
-| Data structures | A growable array of `proc_record`, an open-addressing hash table from PID to index, and CSR child lists for the tree (O(n)) |
-| Robustness | Every return value is checked. A PID that vanishes mid-scan is counted as `vanished`. PID ≤ 1 and the core's own PID are refused. The PID is re-checked before every signal, with an optional `expect_starttime` guard against PID reuse. Requests are capped at 64 KB. `SIGPIPE` is ignored. The tests run clean under valgrind and ASan |
-
-The full request and response format is in [docs/protocol.md](docs/protocol.md).
-
-## Run it locally (Linux)
-```bash
-make                 # builds ./procwatch-core
-make test            # fixture tests + live signal tests
-make valgrind        # same tests under valgrind
-make demo            # guided live terminal demo
-```
-Examples:
-```bash
-./procwatch-core '{"action":"list","sort":"mem","order":"desc","limit":5,"format":"text"}'
-./procwatch-core '{"action":"tree","format":"text"}'
-echo '{"action":"list","sort":"cpu","order":"desc","sample_ms":1000,"limit":5}' | ./procwatch-core
-sleep 300 & ./procwatch-core "{\"action\":\"signal\",\"pid\":$!,\"signal\":\"SIGSTOP\"}"
-./procwatch-core < tests/requests/list_top_mem.json
-```
-Prepared sample input: `tests/make_fixtures.sh DIR` builds a fake `/proc`. Point the core at it with
-`PROCWATCH_PROC_ROOT=DIR`. Control actions are disabled in that mode.
+It scans `/proc`, computes CPU % from two samples, links PIDs to parents through a
+hash table, and guards control actions (PID 1, itself and its parent are refused; the
+start time protects against PID reuse). Protocol: [docs/protocol.md](docs/protocol.md).
 
 ## Architecture
-React frontend → FastAPI backend → `procwatch-core` (child process) · PostgreSQL for users, roles and history ·
-Docker Compose on a Linux VM. See the proposal.
+```
+React (browser) -> nginx -> FastAPI -> procwatch-core (C) -> Linux /proc
+                               |
+                           PostgreSQL (roles, users, processes, process_samples, audit_log)
+```
+API description: [docs/openapi.json](docs/openapi.json), or `/api/docs` on a running server.
+
+## Results
+| Two CPU hogs on one core | hog A | hog B |
+|---|---|---|
+| both nice 0 | _measure on the server_ | _measure on the server_ |
+| B reniced to 10 | _measure on the server_ | _measure on the server_ |
+
+Steps: [docs/deploy.md](docs/deploy.md).
+
+## Run it locally (Linux)
+```sh
+git clone https://github.com/PROCWatch-P1/PROCWatch.git && cd PROCWatch
+sh scripts/setup-env.sh   # passwords for "admin" and "viewer" are written to .env
+docker compose up -d --build
+```
+Open http://localhost. Core only: `make test`, `make valgrind`, `make demo`.
 
 ## Tech stack
-C11 (gcc/clang, Make) · GitHub Actions · later: Python FastAPI, PostgreSQL, React, Docker Compose
+C11, Make · Python FastAPI · PostgreSQL · React, Vite · nginx, Docker Compose · GitHub Actions
 
 ## Team
 | Name | Sprint 1 work | GitHub |
@@ -63,6 +58,11 @@ C11 (gcc/clang, Make) · GitHub Actions · later: Python FastAPI, PostgreSQL, Re
 | Huzaifa Ahmed (F2024266231) | JSON protocol, CPU %, sort/filter | |
 | Haris Farooq | Makefile, CI, signals | |
 | Huzaifa Ahmed (F20242661195) | process tree, tests, demo | |
+
+## AI usage
+Claude (Anthropic) was used to reorganise and test the C core (tests, demo scripts,
+renicing all threads) and to write most of the backend, frontend, Docker setup, CI
+workflows and documentation. The team reviews, runs and must be able to explain the code.
 
 ## Licence
 MIT
