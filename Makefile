@@ -1,41 +1,42 @@
-# ProcWatch OS core - Sprint 1
+# ProcWatch OS core
 CC      ?= gcc
 CFLAGS  ?= -O2 -g
 CFLAGS  += -std=c11 -D_GNU_SOURCE -Wall -Wextra -Werror -Wshadow -Wformat=2 -Wno-format-nonliteral
 LDFLAGS ?=
 
 BIN  := procwatch-core
-SRCS := src/main.c src/json.c src/proc_scan.c src/proc_tree.c src/proc_ctl.c
+SRCS := $(wildcard src/*.c)
 OBJS := $(SRCS:src/%.c=build/%.o)
 
 .PHONY: all clean test valgrind demo asan
 
-all: $(BIN)
+all: $(BIN) cpu_hog
 
 $(BIN): $(OBJS)
 	$(CC) $(CFLAGS) -o $@ $^ $(LDFLAGS)
 
-build/%.o: src/%.c src/*.h | build
+build/%.o: src/%.c $(wildcard src/*.h) | build
 	$(CC) $(CFLAGS) -c -o $@ $<
 
 build:
 	mkdir -p build
 
-# Fixture tests + live /proc tests (live tests are skipped automatically off Linux)
-test: $(BIN)
-	./tests/run_tests.sh ./$(BIN)
+# Demo and test helper that keeps one CPU busy
+cpu_hog: tools/cpu_hog.c
+	$(CC) $(CFLAGS) -o $@ $<
 
-# Memory check: every request type must be leak-free and error-free
+test: all
+	python3 -m unittest discover -s tests -v
+
+# Every request type must be leak-free and error-free
 valgrind: $(BIN)
-	VALGRIND=1 ./tests/run_tests.sh ./$(BIN)
+	sh tests/memcheck.sh
 
-# AddressSanitizer + UBSan build, then run the tests with it
 asan: clean
-	$(MAKE) CFLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer" LDFLAGS="-fsanitize=address,undefined"
-	./tests/run_tests.sh ./$(BIN)
+	$(MAKE) CFLAGS="-O1 -g -fsanitize=address,undefined -fno-sanitize-recover" LDFLAGS="-fsanitize=address,undefined" test
 
-demo: $(BIN)
-	./scripts/demo.sh
+demo: all
+	sh scripts/demo.sh
 
 clean:
-	rm -rf build $(BIN)
+	rm -rf build $(BIN) cpu_hog

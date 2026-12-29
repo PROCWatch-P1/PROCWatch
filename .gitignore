@@ -1,0 +1,10 @@
+.env
+build/
+procwatch-core
+cpu_hog
+node_modules/
+dist/
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/

@@ -12,7 +12,7 @@ int ctl_parse_signal(const char *name);
 const char *ctl_signal_name(int sig);
 
 /* Refuse targets that must never be signalled from the dashboard:
- * PID <= 1 (init / kill(-1) semantics), and the core itself. */
+ * PID <= 1 (init / kill(-1) semantics), the core itself and its parent. */
 int ctl_pid_allowed(pid_t pid);
 
 /* kill(pid, sig). Returns 0 or -1 with errno (ESRCH, EPERM, EINVAL). */
