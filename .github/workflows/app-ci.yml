@@ -24,3 +24,22 @@ jobs:
       - run: curl --fail --retry 20 --retry-delay 2 --retry-all-errors http://localhost/api/health
       - if: failure()
         run: docker compose logs
+
+  render-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f Dockerfile.render -t procwatch-render .
+      - name: Start it with a database and check it
+        run: |
+          docker network create t
+          docker run -d --network t --name db -e POSTGRES_PASSWORD=ci postgres:16-alpine
+          sleep 8
+          docker run -d --network t --name app -p 10000:10000 \
+            -e DATABASE_URL=postgresql://postgres:ci@db/postgres \
+            -e JWT_SECRET=ci-secret-ci-secret-ci-secret-ci-secret \
+            -e ADMIN_PASSWORD=ci-admin-pass -e VIEWER_PASSWORD=ci-viewer-pass procwatch-render
+          curl --fail --retry 20 --retry-delay 2 --retry-all-errors http://localhost:10000/api/health
+          curl --fail http://localhost:10000/ | grep -q ProcWatch
+      - if: failure()
+        run: docker logs app

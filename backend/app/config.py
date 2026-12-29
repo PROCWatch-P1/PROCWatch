@@ -29,3 +29,9 @@ PROTECTED_NAMES = set(
         "nginx,uvicorn,caddy",
     ).split(",")
 )
+# Single-server hosting (see Dockerfile.render): the API also serves the web app.
+STATIC_DIR = os.environ.get("STATIC_DIR", "")
+LIST_SAMPLE_MS = int(os.environ.get("LIST_SAMPLE_MS", "200"))
+# Lets an admin start two short-lived CPU hogs, for hosts without a shell.
+DEMO_LOAD = os.environ.get("DEMO_LOAD", "") == "1"
+DEMO_SECONDS = int(os.environ.get("DEMO_SECONDS", "120"))
