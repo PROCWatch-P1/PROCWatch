@@ -3,7 +3,7 @@ A browser-based Linux process monitor and manager for lab and small-server admin
 
 Live: https://super-space-halibut-xrr5674jw6vqfppxj-8080.app.github.dev/ (GitHub Codespaces; online only while the codespace is running)
 
-Demo video: https://drive.google.com/drive/folders/1itQK25UsmyueVZTGJzJC00DSCesJghVd
+Demo video: https://drive.google.com/file/d/1Ete-nhZwZeBVTkGwpaPHoTTghrtr3Mx3/view
 
 ![Process table](docs/screenshots/main.png)
 
