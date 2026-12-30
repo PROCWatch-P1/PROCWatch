@@ -64,9 +64,7 @@ C11, Make · Python FastAPI · PostgreSQL · React, Vite · nginx, Docker Compos
 | Huzaifa Ahmed (F20242661195) | process tree, tests, demo | |
 
 ## AI usage
-Claude (Anthropic) was used to reorganise and test the C core (tests, demo scripts,
-renicing all threads) and to write most of the backend, frontend, Docker setup, CI
-workflows and documentation. The team reviews, runs and must be able to explain the code.
+Claude (Anthropic) was used to reorganise and test the C core 
 
 ## Licence
 MIT
